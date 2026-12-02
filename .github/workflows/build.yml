@@ -5,6 +5,10 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+# Releases 에 APK 를 올리기 위해 저장소 쓰기 권한 필요
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -36,12 +40,49 @@ jobs:
       - name: 단위 테스트
         run: ./gradlew testDebugUnitTest --stacktrace
 
+      - name: 서명 키 준비 (GitHub Secrets)
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "SIGNED_WITH=고정 서명 키 (덮어 설치 가능)" >> "$GITHUB_ENV"
+          else
+            echo "::warning::SIGNING_KEYSTORE_BASE64 secret 이 없어 임시 디버그 키로 서명합니다 (기존 앱 위에 덮어 설치가 안 될 수 있음)"
+            echo "SIGNED_WITH=임시 디버그 키 (기존 앱을 지우고 설치해야 할 수 있음)" >> "$GITHUB_ENV"
+          fi
+
       - name: Debug APK 빌드
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew assembleDebug --stacktrace
 
-      - name: APK 업로드 (다운로드 가능)
+      - name: APK 이름 정리
+        run: cp app/build/outputs/apk/debug/app-debug.apk EarllnOverlay.apk
+
+      - name: APK 업로드 (Actions 결과물)
         uses: actions/upload-artifact@v4
         with:
           name: EarllnOverlay-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: EarllnOverlay.apk
           retention-days: 30
+
+      # 빌드마다 Releases 에 APK 를 바로 올림 → zip 없이 링크 하나로 설치 파일 다운로드
+      # 항상 같은 파일명(EarllnOverlay.apk)이라 .../releases/latest/download/EarllnOverlay.apk 가 최신 빌드를 가리킴
+      - name: Releases 에 APK 게시
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(grep -m1 'versionName' app/build.gradle | sed -E 's/.*"([^"]+)".*/\1/')
+          TAG="v${VER}-build${{ github.run_number }}"
+          gh release create "$TAG" EarllnOverlay.apk \
+            --target "${{ github.sha }}" \
+            --title "EarllnOverlay v${VER} (빌드 ${{ github.run_number }})" \
+            --latest \
+            --notes "브랜치: ${{ github.ref_name }} · 커밋: ${GITHUB_SHA::7}
+          서명: ${SIGNED_WITH}
+
+          설치: 아래 Assets 의 EarllnOverlay.apk 를 휴대폰에서 눌러 내려받은 뒤 설치하세요."
