@@ -195,6 +195,7 @@ public class SubtitleOverlayService extends Service {
             @Override public void onScreenTranslate() { translateScreen(); }
             @Override public void onTogglePause() { togglePause(); }
             @Override public void onToggleAutoScreen() { toggleAutoScreen(); }
+            @Override public void onApiCheck() { checkApis(); }
             @Override public void onCleared() {
                 screenSeen.clear(); // 같은 화면을 다시 읽으면 다시 추가되도록
                 recentScreenKeys.clear();
@@ -206,7 +207,9 @@ public class SubtitleOverlayService extends Service {
         createNotificationChannel();
         registerReceiver(settingsReceiver,
             new IntentFilter(ACTION_UPDATE_SETTINGS), Context.RECEIVER_NOT_EXPORTED);
-        llmTranslator = new LlmTranslator(mainHandler, this::setStatus);
+        llmTranslator = new LlmTranslator(mainHandler, this::setStatus,
+            state -> notePanel.setApiStatus(null, "Claude " + state));
+        mainHandler.post(this::refreshLlmApiIdle);
         translationEngine = new TranslationEngine(mainHandler, new TranslationEngine.Listener() {
             @Override public void onPartialTranslated(String ko) {
                 if (!destroyed && !"en".equals(langMode)) notePanel.setLiveKo(ko);
@@ -402,9 +405,13 @@ public class SubtitleOverlayService extends Service {
         boolean engineChanged = newEngine != null && !newEngine.equals(sttEngine);
         if (newEngine != null) sttEngine = newEngine;
         String newTransEngine = intent.getStringExtra("translateEngine");
-        if (newTransEngine != null) translateEngine = newTransEngine;
+        if (newTransEngine != null && !newTransEngine.equals(translateEngine)) {
+            translateEngine = newTransEngine;
+            mainHandler.post(this::refreshLlmApiIdle);
+        }
         if (intent.getBooleanExtra("llmKeyChanged", false) && llmTranslator != null) {
             llmTranslator.reset(); // 새 키로 다시 시도
+            mainHandler.post(this::refreshLlmApiIdle);
         }
 
         boolean keyChanged = intent.getBooleanExtra("sttKeyChanged", false);
@@ -483,7 +490,10 @@ public class SubtitleOverlayService extends Service {
     private DeepgramStreamer.Listener onlineListener(int session) {
         return new DeepgramStreamer.Listener() {
             @Override public void onConnected() {
-                mainHandler.post(() -> onlineRetries = 0);
+                mainHandler.post(() -> {
+                    onlineRetries = 0;
+                    if (session == captureSession) setSttApi("Deepgram ✅ 연결됨");
+                });
             }
             @Override public void onPartial(String text) {
                 if (session == captureSession) mainHandler.post(() -> onPartialResult(text));
@@ -504,10 +514,12 @@ public class SubtitleOverlayService extends Service {
         if (destroyed || session != captureSession || !captureRunning) return;
         if (!fatal && ++onlineRetries <= 3) {
             setStatus("⚠️ 온라인 인식 연결 끊김 · 재연결 중 (" + onlineRetries + "/3)\n" + msg);
+            setSttApi("Deepgram ⚠️ 재연결 중 (" + onlineRetries + "/3)");
             mainHandler.postDelayed(() -> runOnControl(() -> restartCapture(session)), 2000L * onlineRetries);
             return;
         }
         onlineFailed = true;
+        setSttApi("Deepgram ❌ " + msg + " → Vosk");
         setStatus((fatal ? "❌ " : "⚠️ ") + "온라인 인식 실패: " + msg
             + "\n📴 오프라인(Vosk)으로 전환합니다 · ⚙️ 설정에서 엔진을 다시 고르면 재시도");
         runOnControl(this::switchEngine);
@@ -651,6 +663,8 @@ public class SubtitleOverlayService extends Service {
         captureThread.start();
 
         String engineLabel = online ? "☁️ 온라인 인식(Deepgram) · " : "📴 오프라인 인식(Vosk) · ";
+        if (online) setSttApi("Deepgram ⏳ 연결 중");
+        else if (!onlineFailed) refreshSttApiIdle(); // 실패로 Vosk 전환된 경우엔 실패 원인을 유지
         setStatus(engineLabel + statusMsg + (translationEngine.isReady() ? "" : "\n(번역 모델 준비 중...)"));
         mainHandler.post(() -> translationEngine.resetPending());
     }
@@ -990,6 +1004,68 @@ public class SubtitleOverlayService extends Service {
         }
     }
 
+    // ── API 상태 / 🩺 점검 ────────────────────────────────────────────────────
+
+    /** 어느 스레드에서나 호출 가능 */
+    private void setSttApi(String state) {
+        mainHandler.post(() -> { if (!destroyed) notePanel.setApiStatus(state, null); });
+    }
+
+    private void setLlmApi(String state) {
+        mainHandler.post(() -> { if (!destroyed) notePanel.setApiStatus(null, state); });
+    }
+
+    /** 음성 인식이 Vosk 로 돌 때의 상태 문구 */
+    private void refreshSttApiIdle() {
+        if ("online".equals(sttEngine) && deepgramKey().isEmpty()) {
+            setSttApi("Deepgram ⚠️ 키 없음 → 📴 Vosk");
+        } else if ("online".equals(sttEngine) && onlineFailed) {
+            setSttApi("Deepgram ❌ 실패 → 📴 Vosk");
+        } else if (!"online".equals(sttEngine)) {
+            setSttApi("📴 오프라인(Vosk) 사용 중");
+        }
+    }
+
+    /** 번역이 아직 한 번도 호출되지 않았을 때의 상태 문구 */
+    private void refreshLlmApiIdle() {
+        if (!"llm".equals(translateEngine)) setLlmApi("📴 기본 번역 사용 중");
+        else if (anthropicKey().isEmpty()) setLlmApi("Claude ⚠️ 키 없음 (기본 번역)");
+        else setLlmApi("Claude ⏳ 대기 (첫 문장에서 확인)");
+    }
+
+    /** 🩺 API 상태 줄을 누르면: 두 API 를 바로 점검 (Deepgram 은 요금 없음, Claude 는 아주 짧은 번역 1회) */
+    private void checkApis() {
+        if (destroyed) return;
+        setStatus("🩺 API 점검 중...");
+
+        String dk = deepgramKey();
+        if ("online".equals(sttEngine) && !dk.isEmpty()) {
+            setSttApi("Deepgram ⏳ 점검 중");
+            DeepgramStreamer.checkKey(dk, (ok, detail) -> mainHandler.post(() -> {
+                if (destroyed) return;
+                setSttApi("Deepgram " + (ok ? "✅ " : "❌ ") + detail
+                    + (ok && onlineFailed ? " → 다시 연결" : ""));
+                if (ok && onlineFailed) { // 키가 정상인데 실패로 Vosk 중이었다면 온라인 재시도
+                    onlineFailed = false;
+                    onlineRetries = 0;
+                    runOnControl(this::switchEngine);
+                }
+            }));
+        } else {
+            refreshSttApiIdle();
+        }
+
+        String ak = anthropicKey();
+        if ("llm".equals(translateEngine) && !ak.isEmpty()) {
+            llmTranslator.reset(); // 이전 오류로 꺼져 있었다면 다시 시도
+            setLlmApi("Claude ⏳ 점검 중");
+            // 결과는 HealthListener 로 API 상태 줄에 표시됨
+            llmTranslator.translate(ak, "Can you hear me?", java.util.Collections.emptyList(), ko -> {});
+        } else {
+            refreshLlmApiIdle();
+        }
+    }
+
     // ── 일시정지 (main) ─────────────────────────────────────────────────────
 
     private void togglePause() {
@@ -1001,6 +1077,7 @@ public class SubtitleOverlayService extends Service {
             translationEngine.resetPending(); // 진행 중이던 부분 번역은 버림
             runOnControl(this::stopCapture);  // 녹음 중지 → 마이크 해제, 배터리 절약
             setStatus("⏸ 일시정지됨 · ▶ 를 누르면 다시 시작합니다");
+            setSttApi("⏸ 일시정지");
         } else {
             setStatus("▶ 다시 시작합니다...");
             runOnControl(this::startCapture);  // 모델이 아직 로딩 중이면 로딩 후 자동 시작

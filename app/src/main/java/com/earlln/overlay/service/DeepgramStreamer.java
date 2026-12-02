@@ -106,6 +106,35 @@ final class DeepgramStreamer {
         });
     }
 
+    /** 점검 결과 콜백 (OkHttp 스레드에서 호출됨) */
+    interface CheckCallback {
+        void onResult(boolean ok, String detail);
+    }
+
+    /**
+     * 키 점검: 프로젝트 목록 조회(요금 없음)로 키가 유효한지만 확인한다.
+     * 음성 인식 자체가 되는지는 실제 연결 상태(✅ 연결됨)로 확인한다.
+     */
+    static void checkKey(String apiKey, CheckCallback cb) {
+        Request req = new Request.Builder()
+            .url("https://api.deepgram.com/v1/projects")
+            .header("Authorization", "Token " + apiKey)
+            .build();
+        CLIENT.newCall(req).enqueue(new okhttp3.Callback() {
+            @Override public void onFailure(okhttp3.Call call, java.io.IOException e) {
+                cb.onResult(false, "연결 실패 (인터넷 확인)");
+            }
+            @Override public void onResponse(okhttp3.Call call, Response response) {
+                int code = response.code();
+                response.close();
+                if (code == 200) cb.onResult(true, "키 정상");
+                else if (code == 401 || code == 403) cb.onResult(false, "키 오류 (" + code + ")");
+                else if (code == 402) cb.onResult(false, "크레딧 부족");
+                else cb.onResult(false, "HTTP " + code);
+            }
+        });
+    }
+
     /** 오디오 전송 (캡처 스레드) */
     void sendAudio(byte[] buf, int n) {
         WebSocket w = ws;

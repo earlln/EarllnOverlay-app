@@ -39,6 +39,11 @@ final class LlmTranslator {
         void onStatus(String msg);
     }
 
+    /** API 상태 줄용 짧은 상태 (예: "✅ 정상 · 1.4초", "❌ 크레딧 부족") — 메인 스레드에서 호출 */
+    interface HealthListener {
+        void onHealth(String state);
+    }
+
     private static final String TAG = "EarllnOverlay";
     private static final String MODEL = "claude-opus-5-5";
 
@@ -55,6 +60,7 @@ final class LlmTranslator {
 
     private final Handler main;
     private final StatusListener status;
+    private final HealthListener health;
     // 문장 순서대로 번역되도록 1개 스레드 (문맥 일관성, 요청 폭주 방지)
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "LlmTranslator");
@@ -69,9 +75,10 @@ final class LlmTranslator {
     /** 서버가 fallbacks 파라미터를 거부(400)하면 이후 요청에서 빼고 보냄 */
     private volatile boolean useFallbacks = true;
 
-    LlmTranslator(Handler mainHandler, StatusListener status) {
+    LlmTranslator(Handler mainHandler, StatusListener status, HealthListener health) {
         this.main = mainHandler;
         this.status = status;
+        this.health = health;
     }
 
     /** 키를 다시 저장했을 때 등: 비활성화 해제 */
@@ -94,6 +101,8 @@ final class LlmTranslator {
         }
         executor.execute(() -> {
             String ko = null;
+            String state;
+            long started = System.currentTimeMillis();
             try {
                 try {
                     ko = request(apiKey, line, context);
@@ -104,14 +113,19 @@ final class LlmTranslator {
                     useFallbacks = false;
                     ko = request(apiKey, line, context);
                 }
+                state = ko != null
+                    ? String.format(java.util.Locale.US, "✅ 정상 · %.1f초", (System.currentTimeMillis() - started) / 1000.0)
+                    : "⚠️ 응답 없음 (거절)";
             } catch (UnauthorizedException | PermissionDeniedException e) {
                 disabledForSession = true;
                 Log.e(TAG, "Claude API 키 오류", e);
                 final String friendly = LlmErrors.friendly(e.statusCode(), e.getMessage());
                 main.post(() -> status.onStatus("❌ " + friendly + "\n(그동안 기본 번역으로 표시합니다)"));
+                state = "❌ 키 오류";
             } catch (AnthropicServiceException e) {
                 Log.w(TAG, "Claude 번역 실패 (" + e.statusCode() + ")", e);
                 final String friendly = LlmErrors.friendly(e.statusCode(), e.getMessage());
+                state = "❌ " + firstLine(friendly);
                 if (e.statusCode() == 400 || e.statusCode() == 402 || e.statusCode() == 404) {
                     // 크레딧 부족 등 반복해도 소용없는 오류 → 이번 실행 동안 중지
                     // ❌ 로 시작하는 안내는 자동으로 사라지지 않음
@@ -119,13 +133,27 @@ final class LlmTranslator {
                     main.post(() -> status.onStatus("❌ " + friendly + "\n(그동안 기본 번역으로 표시합니다)"));
                 } else if (e.statusCode() == 429) {
                     main.post(() -> status.onStatus("⚠️ " + friendly));
+                    state = "⚠️ 사용 한도 초과 (잠시 후 재시도)";
+                } else if (e.statusCode() >= 500) {
+                    state = "⚠️ Anthropic 서버 오류 " + e.statusCode() + " (일시적)";
                 }
             } catch (Exception e) {
                 Log.w(TAG, "Claude 번역 실패 (네트워크 등)", e); // 이 문장은 기본 번역 유지
+                state = "⚠️ 연결 실패 (인터넷 확인)";
             }
             final String result = ko;
-            main.post(() -> { if (!closed) cb.onResult(result); });
+            final String finalState = state;
+            main.post(() -> {
+                if (closed) return;
+                health.onHealth(finalState);
+                cb.onResult(result);
+            });
         });
+    }
+
+    private static String firstLine(String s) {
+        int nl = s.indexOf('\n');
+        return nl > 0 ? s.substring(0, nl) : s;
     }
 
     void close() {

@@ -62,7 +62,9 @@ public final class NotePanelController {
 
     // 패널
     private View panelRoot;
-    private TextView tvTitle, tvEmpty, tvLiveEn, tvLiveKo, btnExpand, tvPanelStatus;
+    private TextView tvTitle, tvEmpty, tvLiveEn, tvLiveKo, btnExpand, tvPanelStatus, tvApiStatus;
+    /** API 상태 표시용 (Deepgram 음성 인식 / Claude 번역) */
+    private String sttApi = "확인 중", llmApi = "확인 중";
     private View liveContainer;
     private RecyclerView rv;
     private WindowManager.LayoutParams panelLp;
@@ -110,6 +112,8 @@ public final class NotePanelController {
         void onCleared();
         /** 🔁 자동 화면 번역 켜기/끄기 */
         void onToggleAutoScreen();
+        /** 🩺 API 상태 줄을 눌렀을 때: Deepgram/Claude 즉시 점검 */
+        void onApiCheck();
     }
 
     private final Actions actions;
@@ -168,6 +172,15 @@ public final class NotePanelController {
             buttonRoot.findViewById(R.id.btnScreen).setOnTouchListener(
                 new DragListener(buttonRoot, buttonLp, actions::onScreenTranslate, false));
             wm.addView(buttonRoot, buttonLp);
+            // 버튼 줄 크기가 바뀌면(상태 라벨 표시 등) 화면 밖으로 밀리지 않게 다시 맞춤
+            buttonRoot.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+                if (r - l == or - ol) return;
+                v.post(() -> {
+                    int before = buttonLp.x;
+                    clamp(buttonRoot, buttonLp);
+                    if (buttonLp.x != before) safeUpdate(buttonRoot, buttonLp);
+                });
+            });
             ensureBar();
             return true;
         } catch (Exception e) {
@@ -187,6 +200,18 @@ public final class NotePanelController {
         tvStatus.setVisibility(View.VISIBLE);
         handler.removeCallbacks(hideStatusRunnable);
         if (!msg.startsWith("❌")) handler.postDelayed(hideStatusRunnable, STATUS_HIDE_MS);
+    }
+
+    /** API 상태 갱신 (null 이면 그 항목은 그대로) */
+    public void setApiStatus(String stt, String llm) {
+        if (stt != null) sttApi = stt;
+        if (llm != null) llmApi = llm;
+        updateApiStatusView();
+    }
+
+    private void updateApiStatusView() {
+        if (tvApiStatus == null) return;
+        tvApiStatus.setText("🎙 " + sttApi + "\n✨ " + llmApi + "  · 🩺 눌러서 점검");
     }
 
     /** 소리 입력 여부 (캡처 스레드에서 약 1초마다 전달) */
@@ -279,7 +304,8 @@ public final class NotePanelController {
     /** 일시정지 상태 표시 (⏸ ↔ ▶) */
     public void setPaused(boolean paused) {
         if (btnPause != null) {
-            btnPause.setText(paused ? "▶ 재개" : "⏸");
+            // 폭이 바뀌면 버튼 줄이 화면 밖으로 밀리므로 아이콘만 바꿈 (색으로 상태 구분)
+            btnPause.setText(paused ? "▶" : "⏸");
             btnPause.setContentDescription(paused ? "재개" : "일시정지");
             btnPause.setBackgroundResource(paused ? R.drawable.bg_note_button_paused : R.drawable.bg_note_button);
         }
@@ -521,7 +547,7 @@ public final class NotePanelController {
 
     /** 기본 위치: 화면 우측 */
     private void placePanelDefault() {
-        panelLp.x = screenW() - panelLp.width - dp(8);
+        panelLp.x = screenW() - panelLp.width - dp(20); // 가장자리 제스처 영역을 피해 약간 안쪽
         panelLp.y = (int) (screenH() * 0.12f);
     }
 
@@ -546,6 +572,9 @@ public final class NotePanelController {
         liveContainer = panelRoot.findViewById(R.id.liveContainer);
         btnExpand = panelRoot.findViewById(R.id.btnExpand);
         tvPanelStatus = panelRoot.findViewById(R.id.tvPanelStatus);
+        tvApiStatus = panelRoot.findViewById(R.id.tvApiStatus);
+        tvApiStatus.setOnClickListener(v -> actions.onApiCheck());
+        updateApiStatusView();
         rv = panelRoot.findViewById(R.id.rvNotes);
 
         LinearLayoutManager lm = new LinearLayoutManager(ctx);
@@ -674,7 +703,7 @@ public final class NotePanelController {
         if (btnQuit == null) return;
         btnQuit.setText("⏹");
         btnQuit.setTextSize(16);
-        btnQuit.getLayoutParams().width = dp(30);
+        btnQuit.getLayoutParams().width = dp(34);
         btnQuit.requestLayout();
     }
 
@@ -705,7 +734,7 @@ public final class NotePanelController {
         if (btnClear == null) return;
         btnClear.setText("🗑");
         btnClear.setTextSize(16);
-        btnClear.getLayoutParams().width = dp(30);
+        btnClear.getLayoutParams().width = dp(34);
         btnClear.requestLayout();
     }
 
