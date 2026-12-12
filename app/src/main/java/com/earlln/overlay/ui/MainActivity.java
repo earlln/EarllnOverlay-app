@@ -1,5 +1,6 @@
 package com.earlln.overlay.ui;
 
+import com.earlln.overlay.update.AppUpdater;
 import android.app.Activity;
 import android.content.Intent;
 import android.media.projection.MediaProjectionManager;
@@ -17,6 +18,9 @@ import com.earlln.overlay.databinding.ActivityMainBinding;
 import com.earlln.overlay.service.SubtitleOverlayService;
 
 public class MainActivity extends AppCompatActivity {
+    /** 새 버전을 찾는 GitHub 저장소 (Releases 의 EarllnOverlay.apk) */
+    static final String UPDATE_REPO = "earlln/EarllnOverlay-app";
+
 
     private ActivityMainBinding binding;
     private MediaProjectionManager projectionManager;
@@ -58,6 +62,7 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+        AppUpdater.checkOnLaunch(this, UPDATE_REPO);
 
         projectionManager = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
         setupUI();
@@ -151,6 +156,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        AppUpdater.onResume(this); // '설치 허용' 설정에서 돌아오면 이어서 설치
         updateButtonState();
     }
 }

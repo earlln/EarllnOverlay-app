@@ -1,5 +1,6 @@
 package com.earlln.overlay.ui;
 
+import com.earlln.overlay.update.AppUpdater;
 import android.content.pm.PackageInfo;
 import android.os.Bundle;
 
@@ -185,7 +186,8 @@ public class SettingsActivity extends AppCompatActivity {
         try {
             PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
             long build = PackageInfoCompat.getLongVersionCode(info);
-            binding.tvVersion.setText("v" + info.versionName + " (빌드 " + build + ")");
+            binding.tvVersion.setText("v" + info.versionName + " (빌드 " + build + ")\n눌러서 업데이트 확인");
+            binding.tvVersion.setOnClickListener(v -> AppUpdater.checkNow(this, MainActivity.UPDATE_REPO));
         } catch (Exception e) {
             binding.tvVersion.setText("알 수 없음");
         }
