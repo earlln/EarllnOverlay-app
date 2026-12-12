@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
     <uses-permission android:name="android.permission.INTERNET"/>
 
+    <!-- 새 버전 APK 를 받아 설치 화면을 열기 위해 (update/AppUpdater.java, 설치는 사용자가 직접 누름) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <application
         android:allowBackup="true"
         android:icon="@drawable/ic_launcher"
@@ -39,5 +42,15 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone"/>
 
+        <!-- 받은 업데이트 APK 를 설치 화면에 넘김 (update/AppUpdater.java) -->
+        <provider
+            android:name="com.earlln.overlay.update.UpdateFileProvider"
+            android:authorities="${applicationId}.earllnupdate"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/earlln_update_paths" />
+        </provider>
     </application>
 </manifest>
