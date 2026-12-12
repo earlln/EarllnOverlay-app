@@ -14,7 +14,7 @@ android {
         // 릴리즈 워크플로는 VERSION_CODE 를 직접 넘깁니다 (디버그 빌드 번호보다 항상 크게)
         versionCode((System.getenv("VERSION_CODE") ?: System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger())
         // 릴리즈 태그는 v + 이 값입니다 (예: v1.1.0)
-        versionName "1.1.0"
+        versionName "1.2.0"
     }
 
     // 공개 배포용 고정 서명 — 키가 바뀌면 사용자가 앱을 지우고 다시 깔아야 하므로 항상 같은 키를 씁니다.
