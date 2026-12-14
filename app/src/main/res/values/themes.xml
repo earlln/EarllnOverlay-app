@@ -19,4 +19,17 @@
         <item name="android:clickable">true</item>
         <item name="android:focusable">false</item>
     </style>
+
+    <!-- 화면 위 플로팅 아이콘 버튼 (작은 원형, 글자 없이 아이콘만) -->
+    <style name="FloatingIconButton">
+        <item name="android:layout_width">34dp</item>
+        <item name="android:layout_height">34dp</item>
+        <item name="android:layout_marginStart">4dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/bg_note_button</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:elevation">3dp</item>
+    </style>
 </resources>

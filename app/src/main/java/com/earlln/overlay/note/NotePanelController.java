@@ -159,8 +159,14 @@ public final class NotePanelController {
             buttonLp = overlayParams(WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT);
             buttonRoot.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-            buttonLp.x = Math.max(0, (screenW() - buttonRoot.getMeasuredWidth()) / 2);
-            buttonLp.y = dp(36);
+            if (geoPrefs.contains("btn_x")) { // 사용자가 옮겨 둔 위치
+                buttonLp.x = geoPrefs.getInt("btn_x", 0);
+                buttonLp.y = geoPrefs.getInt("btn_y", dp(40));
+            } else { // 기본: 화면 오른쪽 위에 작게
+                buttonLp.x = Math.max(0, screenW() - buttonRoot.getMeasuredWidth() - dp(8));
+                buttonLp.y = dp(40);
+            }
+            clampMeasured(buttonRoot, buttonLp);
 
             btn.setOnTouchListener(new DragListener(buttonRoot, buttonLp, this::togglePanel, false));
             btnPause = buttonRoot.findViewById(R.id.btnPause);
@@ -317,7 +323,7 @@ public final class NotePanelController {
     /** 🔁 자동 화면 번역 상태 표시 */
     public void setAutoScreen(boolean on) {
         if (btnAuto == null) return;
-        btnAuto.setText(on ? "🔁 자동 ON" : "🔁");
+        btnAuto.setText("🔁"); // 글자 없이 아이콘만, 상태는 색으로 구분
         btnAuto.setContentDescription(on ? "자동 화면 번역 끄기" : "자동 화면 번역 켜기");
         btnAuto.setBackgroundResource(on ? R.drawable.bg_note_button_auto : R.drawable.bg_note_button);
     }
@@ -888,6 +894,12 @@ public final class NotePanelController {
         lp.y = Math.max(0, Math.min(lp.y, Math.max(0, screenH() - vh)));
     }
 
+    /** 아직 화면에 붙기 전(width 0) 창을 측정 크기로 화면 안에 맞춤 */
+    private void clampMeasured(View v, WindowManager.LayoutParams lp) {
+        lp.x = Math.max(0, Math.min(lp.x, Math.max(0, screenW() - v.getMeasuredWidth())));
+        lp.y = Math.max(0, Math.min(lp.y, Math.max(0, screenH() - v.getMeasuredHeight())));
+    }
+
     private void safeUpdate(View v, WindowManager.LayoutParams lp) {
         if (v == null || !v.isAttachedToWindow()) return;
         try { wm.updateViewLayout(v, lp); } catch (Exception ignored) {}
@@ -955,6 +967,9 @@ public final class NotePanelController {
                 case MotionEvent.ACTION_UP:
                     if (!dragging && onClick != null) onClick.run();
                     if (dragging && root == panelRoot) saveGeometry(); // 패널 위치 기억
+                    if (dragging && root == buttonRoot) {               // 버튼 줄 위치 기억
+                        geoPrefs.edit().putInt("btn_x", lp.x).putInt("btn_y", lp.y).apply();
+                    }
                     return true;
                 default:
                     return true;
