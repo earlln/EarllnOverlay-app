@@ -95,6 +95,7 @@ public class SubtitleOverlayService extends Service {
     // ── 설정 ──
     private int fontSize = 18;
     private int bgAlpha = 180;
+    private int buttonAlpha = 100; // 아이콘 버튼 불투명도 (%)
     private volatile String langMode = "both";
     private volatile String audioSource = "internal";
     private volatile String sttModelKey = "small";
@@ -383,6 +384,7 @@ public class SubtitleOverlayService extends Service {
     private void applyIntentSettings(Intent intent, boolean reactToChanges) {
         fontSize = intent.getIntExtra("fontSize", fontSize);
         bgAlpha  = intent.getIntExtra("bgAlpha", bgAlpha);
+        buttonAlpha = intent.getIntExtra("buttonAlpha", buttonAlpha);
 
         String newLang = intent.getStringExtra("langMode");
         if (newLang != null && !newLang.equals(langMode)) {
@@ -1245,7 +1247,10 @@ public class SubtitleOverlayService extends Service {
 
     private void applySettings() {
         mainHandler.post(() -> {
-            if (!destroyed) notePanel.applySettings(fontSize, bgAlpha, langMode, bottomSubtitle);
+            if (!destroyed) {
+                notePanel.applySettings(fontSize, bgAlpha, langMode, bottomSubtitle);
+                notePanel.setButtonAlpha(buttonAlpha);
+            }
         });
     }
 

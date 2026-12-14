@@ -118,6 +118,9 @@ public final class NotePanelController {
 
     private final Actions actions;
     private TextView btnPause;
+    /** 아이콘 버튼 줄 불투명도 (0.2~1.0) */
+    private float buttonAlpha = 1f;
+    private View buttonRow;
     /** 📝 버튼 위 배지: 패널이 닫혀 있는 동안 새로 들어온 문장 수 */
     private TextView tvNoteBadge;
     private TextView btnAuto;
@@ -172,6 +175,8 @@ public final class NotePanelController {
 
             btn.setOnTouchListener(new DragListener(buttonRoot, buttonLp, this::togglePanel, false));
             tvNoteBadge = buttonRoot.findViewById(R.id.tvNoteBadge);
+            buttonRow = buttonRoot.findViewById(R.id.buttonRow);
+            buttonRow.setAlpha(buttonAlpha);
             btnPause = buttonRoot.findViewById(R.id.btnPause);
             btnPause.setOnTouchListener(
                 new DragListener(buttonRoot, buttonLp, actions::onTogglePause, false));
@@ -228,6 +233,12 @@ public final class NotePanelController {
         if (hasSound != null && hasSound == sound) return;
         hasSound = sound;
         updatePanelStatus();
+    }
+
+    /** 설정의 '아이콘 버튼 불투명도' (20~100%) — 버튼 줄에만 적용, 상태 라벨은 그대로 */
+    public void setButtonAlpha(int percent) {
+        buttonAlpha = Math.max(20, Math.min(100, percent)) / 100f;
+        if (buttonRow != null) buttonRow.setAlpha(buttonAlpha);
     }
 
     public void applySettings(int fontSize, int bgAlpha, String langMode, boolean bottomSubtitle) {

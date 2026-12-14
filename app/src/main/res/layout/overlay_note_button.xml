@@ -7,7 +7,9 @@
     android:gravity="end"
     android:padding="2dp">
 
+    <!-- 버튼 줄 (설정의 '아이콘 버튼 불투명도'가 여기에만 적용됨, 상태 라벨은 그대로) -->
     <LinearLayout
+        android:id="@+id/buttonRow"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:orientation="horizontal">

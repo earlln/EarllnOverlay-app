@@ -37,6 +37,8 @@ public class SettingsActivity extends AppCompatActivity {
         binding.sliderFontSize.setValue(settings.fontSize);
         binding.tvFontSizeLabel.setText("글자 크기: " + settings.fontSize + "sp");
         binding.sliderBgAlpha.setValue(settings.bgAlpha);
+        binding.sliderButtonAlpha.setValue(settings.buttonAlpha);
+        binding.tvButtonAlphaLabel.setText("아이콘 버튼 불투명도: " + settings.buttonAlpha + "%");
 
         binding.toggleLang.check("ko".equals(settings.langMode) ? R.id.btnLangKo
             : "en".equals(settings.langMode) ? R.id.btnLangEn : R.id.btnLangBoth);
@@ -125,6 +127,12 @@ public class SettingsActivity extends AppCompatActivity {
 
         binding.sliderBgAlpha.addOnChangeListener((slider, value, fromUser) -> {
             settings.bgAlpha = (int) value;
+            apply();
+        });
+
+        binding.sliderButtonAlpha.addOnChangeListener((slider, value, fromUser) -> {
+            settings.buttonAlpha = (int) value;
+            binding.tvButtonAlphaLabel.setText("아이콘 버튼 불투명도: " + settings.buttonAlpha + "%");
             apply();
         });
 

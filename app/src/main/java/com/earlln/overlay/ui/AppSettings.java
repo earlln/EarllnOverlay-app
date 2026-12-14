@@ -13,6 +13,7 @@ final class AppSettings {
 
     int fontSize = 18;
     int bgAlpha = 180;
+    int buttonAlpha = 100;           // 아이콘 버튼 불투명도 (%) 20~100
     String langMode = "both";       // both | ko | en
     String audioSource = "internal"; // internal | mic
     String sttModel = "small";       // small | large
@@ -26,6 +27,8 @@ final class AppSettings {
         s.fontSize = clamp(p.getInt("fontSize", 18), 12, 28);
         int alpha = clamp(p.getInt("bgAlpha", 180), 0, 255);
         s.bgAlpha = alpha - alpha % 5; // 슬라이더 stepSize(5)에 맞춤
+        int ba = clamp(p.getInt("buttonAlpha", 100), 20, 100);
+        s.buttonAlpha = ba - ba % 5;
         s.langMode = p.getString("langMode", "both");
         s.audioSource = p.getString("audioSource", "internal");
         s.sttModel = p.getString("sttModel", "small");
@@ -39,6 +42,7 @@ final class AppSettings {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt("fontSize", fontSize)
             .putInt("bgAlpha", bgAlpha)
+            .putInt("buttonAlpha", buttonAlpha)
             .putString("langMode", langMode)
             .putString("audioSource", audioSource)
             .putString("sttModel", sttModel)
@@ -51,6 +55,7 @@ final class AppSettings {
     void putExtras(Intent intent) {
         intent.putExtra("fontSize", fontSize);
         intent.putExtra("bgAlpha", bgAlpha);
+        intent.putExtra("buttonAlpha", buttonAlpha);
         intent.putExtra("langMode", langMode);
         intent.putExtra("audioSource", audioSource);
         intent.putExtra("sttModel", sttModel);
