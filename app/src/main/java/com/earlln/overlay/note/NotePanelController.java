@@ -118,6 +118,8 @@ public final class NotePanelController {
 
     private final Actions actions;
     private TextView btnPause;
+    /** 아이콘 버튼 줄 기본 위치 (설정) */
+    private String buttonPos = "top_right";
     /** 아이콘 버튼 줄 불투명도 (0.2~1.0) */
     private float buttonAlpha = 1f;
     private View buttonRow;
@@ -164,12 +166,11 @@ public final class NotePanelController {
             buttonLp = overlayParams(WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT);
             buttonRoot.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-            if (geoPrefs.contains("btn_x")) { // 사용자가 옮겨 둔 위치
+            if (geoPrefs.contains("btn_x")) { // 사용자가 끌어서 옮겨 둔 위치가 우선
                 buttonLp.x = geoPrefs.getInt("btn_x", 0);
                 buttonLp.y = geoPrefs.getInt("btn_y", dp(40));
-            } else { // 기본: 화면 오른쪽 위에 작게
-                buttonLp.x = Math.max(0, screenW() - buttonRoot.getMeasuredWidth() - dp(8));
-                buttonLp.y = dp(40);
+            } else { // 설정의 '아이콘 버튼 위치' (기본: 오른쪽 위)
+                placeButtonsAtCorner(buttonRoot.getMeasuredWidth(), buttonRoot.getMeasuredHeight());
             }
             clampMeasured(buttonRoot, buttonLp);
 
@@ -233,6 +234,29 @@ public final class NotePanelController {
         if (hasSound != null && hasSound == sound) return;
         hasSound = sound;
         updatePanelStatus();
+    }
+
+    /**
+     * 설정의 '아이콘 버튼 위치' (top_left / top_right / bottom_left / bottom_right).
+     * reset=true(설정에서 위치를 새로 고름)면 손으로 옮겨 둔 위치를 지우고 그 모서리로 이동.
+     */
+    public void setButtonPosition(String pos, boolean reset) {
+        if (pos != null) buttonPos = pos;
+        if (reset) geoPrefs.edit().remove("btn_x").remove("btn_y").apply();
+        if (buttonRoot == null || geoPrefs.contains("btn_x")) return;
+        int w = buttonRoot.getWidth() > 0 ? buttonRoot.getWidth() : buttonRoot.getMeasuredWidth();
+        int h = buttonRoot.getHeight() > 0 ? buttonRoot.getHeight() : buttonRoot.getMeasuredHeight();
+        placeButtonsAtCorner(w, h);
+        clampMeasured(buttonRoot, buttonLp);
+        safeUpdate(buttonRoot, buttonLp);
+    }
+
+    /** 고른 모서리에 버튼 줄 배치 (위는 상태 표시줄 아래, 아래는 영상 앱 하단 메뉴를 피해 띄움) */
+    private void placeButtonsAtCorner(int w, int h) {
+        boolean left = buttonPos.endsWith("left");
+        boolean bottom = buttonPos.startsWith("bottom");
+        buttonLp.x = left ? dp(8) : Math.max(0, screenW() - w - dp(8));
+        buttonLp.y = bottom ? Math.max(0, screenH() - h - dp(140)) : dp(40);
     }
 
     /** 설정의 '아이콘 버튼 불투명도' (20~100%) — 버튼 줄에만 적용, 상태 라벨은 그대로 */

@@ -38,6 +38,8 @@ public class SettingsActivity extends AppCompatActivity {
         binding.tvFontSizeLabel.setText("글자 크기: " + settings.fontSize + "sp");
         binding.sliderBgAlpha.setValue(settings.bgAlpha);
         binding.sliderButtonAlpha.setValue(settings.buttonAlpha);
+        binding.toggleButtonPos.check(posToId(settings.buttonPos));
+        updateButtonPosDesc();
         binding.tvButtonAlphaLabel.setText("아이콘 버튼 불투명도: " + settings.buttonAlpha + "%");
 
         binding.toggleLang.check("ko".equals(settings.langMode) ? R.id.btnLangKo
@@ -130,6 +132,13 @@ public class SettingsActivity extends AppCompatActivity {
             apply();
         });
 
+        binding.toggleButtonPos.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (!isChecked) return;
+            settings.buttonPos = idToPos(checkedId);
+            updateButtonPosDesc();
+            apply(); // 실행 중이면 버튼 줄이 바로 그 위치로 이동
+        });
+
         binding.sliderButtonAlpha.addOnChangeListener((slider, value, fromUser) -> {
             settings.buttonAlpha = (int) value;
             binding.tvButtonAlphaLabel.setText("아이콘 버튼 불투명도: " + settings.buttonAlpha + "%");
@@ -183,6 +192,34 @@ public class SettingsActivity extends AppCompatActivity {
             settings.bottomSubtitle = checked;
             apply();
         });
+    }
+
+    private int posToId(String pos) {
+        switch (pos) {
+            case "top_left": return R.id.btnPosTopLeft;
+            case "bottom_left": return R.id.btnPosBottomLeft;
+            case "bottom_right": return R.id.btnPosBottomRight;
+            default: return R.id.btnPosTopRight;
+        }
+    }
+
+    private String idToPos(int id) {
+        if (id == R.id.btnPosTopLeft) return "top_left";
+        if (id == R.id.btnPosBottomLeft) return "bottom_left";
+        if (id == R.id.btnPosBottomRight) return "bottom_right";
+        return "top_right";
+    }
+
+    private void updateButtonPosDesc() {
+        String name;
+        switch (settings.buttonPos) {
+            case "top_left": name = "왼쪽 위"; break;
+            case "bottom_left": name = "왼쪽 아래"; break;
+            case "bottom_right": name = "오른쪽 아래"; break;
+            default: name = "오른쪽 위";
+        }
+        binding.tvButtonPosDesc.setText("현재: " + name
+            + " · 버튼 줄을 끌어서 옮기면 그 위치가 우선하고, 여기서 다시 고르면 이 모서리로 돌아갑니다");
     }
 
     private void apply() {

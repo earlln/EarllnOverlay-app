@@ -489,6 +489,90 @@
             app:thumbColor="#4FC3F7"
             app:trackColorActive="#4FC3F7"
             app:trackColorInactive="#2A2A3A"
+            android:layout_marginBottom="20dp"/>
+
+        <!-- 화면 위 아이콘 버튼 기본 위치 -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="아이콘 버튼 위치"
+            android:textColor="#AAAACC"
+            android:textSize="12sp"
+            android:layout_marginBottom="8dp"/>
+
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/toggleButtonPos"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:singleSelection="true"
+            app:selectionRequired="true"
+            android:layout_marginBottom="8dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPosTopLeft"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="56dp"
+                android:textSize="18sp"
+                android:textColor="@color/btn_lang_text"
+                app:backgroundTint="@color/btn_lang_bg"
+                app:strokeColor="#7C6AFF"
+                app:strokeWidth="1.5dp"
+                android:text="↖"
+                android:contentDescription="왼쪽 위"/>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPosTopRight"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="56dp"
+                android:textSize="18sp"
+                android:textColor="@color/btn_lang_text"
+                app:backgroundTint="@color/btn_lang_bg"
+                app:strokeColor="#7C6AFF"
+                app:strokeWidth="1.5dp"
+                android:text="↗"
+                android:contentDescription="오른쪽 위"
+                android:checked="true"/>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPosBottomLeft"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="56dp"
+                android:textSize="18sp"
+                android:textColor="@color/btn_lang_text"
+                app:backgroundTint="@color/btn_lang_bg"
+                app:strokeColor="#7C6AFF"
+                app:strokeWidth="1.5dp"
+                android:text="↙"
+                android:contentDescription="왼쪽 아래"/>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPosBottomRight"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="56dp"
+                android:textSize="18sp"
+                android:textColor="@color/btn_lang_text"
+                app:backgroundTint="@color/btn_lang_bg"
+                app:strokeColor="#7C6AFF"
+                app:strokeWidth="1.5dp"
+                android:text="↘"
+                android:contentDescription="오른쪽 아래"/>
+        </com.google.android.material.button.MaterialButtonToggleGroup>
+
+        <TextView
+            android:id="@+id/tvButtonPosDesc"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="오른쪽 위"
+            android:textColor="#5555AA"
+            android:textSize="11sp"
             android:layout_marginBottom="28dp"/>
 
         <!-- 앱 정보 -->

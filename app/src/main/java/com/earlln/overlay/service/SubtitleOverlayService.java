@@ -96,6 +96,10 @@ public class SubtitleOverlayService extends Service {
     private int fontSize = 18;
     private int bgAlpha = 180;
     private int buttonAlpha = 100; // 아이콘 버튼 불투명도 (%)
+    /** 아이콘 버튼 위치 (설정). null 이면 아직 받지 않음 */
+    private String buttonPos = null;
+    /** 설정에서 위치를 새로 골랐음 → 손으로 옮긴 위치를 지우고 그 모서리로 이동 */
+    private boolean buttonPosChanged = false;
     private volatile String langMode = "both";
     private volatile String audioSource = "internal";
     private volatile String sttModelKey = "small";
@@ -385,6 +389,11 @@ public class SubtitleOverlayService extends Service {
         fontSize = intent.getIntExtra("fontSize", fontSize);
         bgAlpha  = intent.getIntExtra("bgAlpha", bgAlpha);
         buttonAlpha = intent.getIntExtra("buttonAlpha", buttonAlpha);
+        String newPos = intent.getStringExtra("buttonPos");
+        if (newPos != null) {
+            if (buttonPos != null && !newPos.equals(buttonPos)) buttonPosChanged = true;
+            buttonPos = newPos;
+        }
 
         String newLang = intent.getStringExtra("langMode");
         if (newLang != null && !newLang.equals(langMode)) {
@@ -1250,6 +1259,8 @@ public class SubtitleOverlayService extends Service {
             if (!destroyed) {
                 notePanel.applySettings(fontSize, bgAlpha, langMode, bottomSubtitle);
                 notePanel.setButtonAlpha(buttonAlpha);
+                notePanel.setButtonPosition(buttonPos, buttonPosChanged);
+                buttonPosChanged = false;
             }
         });
     }
