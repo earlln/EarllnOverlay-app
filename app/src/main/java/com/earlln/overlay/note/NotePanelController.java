@@ -34,8 +34,8 @@ import java.util.List;
  * '📝 자막 노트' 오버레이 UI 전체를 관리한다. (메인 스레드 전용)
  *
  *  - 플로팅 버튼 : 화면 위에 항상 떠 있음. 탭 → 패널 열기/닫기, 드래그 → 이동. 아래에 상태 안내 라벨
- *  - 패널        : 우측 반투명 창. 확정 문장 + 번역이 차곡차곡 쌓임. 이동/확장/숨기기/닫기/복사/공유
- *  - 탭          : 패널을 숨겼을 때 화면 오른쪽 가장자리에 남는 작은 탭 (새 문장 수 표시)
+ *  - 패널        : 우측 반투명 창. 확정 문장 + 번역이 차곡차곡 쌓임. 이동/크기조절/닫기/복사/공유
+ *  - 📝 배지     : 패널이 닫혀 있는 동안 새로 들어온 문장 수 (📝 버튼 오른쪽 위)
  *  - 하단 자막   : (설정 시) 화면 아래 실시간 자막. 패널이 열려 있으면 자동 숨김, 터치는 아래 앱으로 통과
  */
 public final class NotePanelController {
@@ -118,6 +118,8 @@ public final class NotePanelController {
 
     private final Actions actions;
     private TextView btnPause;
+    /** 📝 버튼 위 배지: 패널이 닫혀 있는 동안 새로 들어온 문장 수 */
+    private TextView tvNoteBadge;
     private TextView btnAuto;
 
     // ⏻ 종료 (두 번 눌러야 종료 → 실수로 기록이 지워지는 것 방지)
@@ -169,6 +171,7 @@ public final class NotePanelController {
             clampMeasured(buttonRoot, buttonLp);
 
             btn.setOnTouchListener(new DragListener(buttonRoot, buttonLp, this::togglePanel, false));
+            tvNoteBadge = buttonRoot.findViewById(R.id.tvNoteBadge);
             btnPause = buttonRoot.findViewById(R.id.btnPause);
             btnPause.setOnTouchListener(
                 new DragListener(buttonRoot, buttonLp, actions::onTogglePause, false));
@@ -427,6 +430,7 @@ public final class NotePanelController {
         state = PanelState.OPEN;
         updateBarVisibility();
         unseen = 0;
+        updateTab();
         refreshLive();
         updateCounts();
         scrollToBottom();
@@ -438,30 +442,13 @@ public final class NotePanelController {
         if (state == PanelState.HIDDEN) safeRemove(tabView);
         state = PanelState.CLOSED;
         updateBarVisibility();
+        unseen = 0; // 닫은 뒤 새로 들어오는 문장 수를 📝 배지에 표시
+        updateTab();
     }
 
-    /** — : 화면 오른쪽 가장자리의 작은 탭으로 접기 */
+    /** 예전 '숨기기(가장자리 탭)'는 없앰 → 닫기와 같음. 다시 열기는 📝 버튼, 새 문장 수는 📝 배지로 표시 */
     private void hidePanel() {
-        if (state != PanelState.OPEN) return;
-        safeRemove(panelRoot);
-        if (tabView == null) {
-            tabView = (TextView) LayoutInflater.from(ctx).inflate(R.layout.overlay_note_tab, null);
-            tabLp = overlayParams(WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT);
-            tabView.setOnTouchListener(new DragListener(tabView, tabLp, this::openPanel, true));
-        }
-        unseen = 0;
-        updateTab();
-        tabLp.y = panelLp.y + dp(8);
-        placeTab();
-        try {
-            wm.addView(tabView, tabLp);
-            state = PanelState.HIDDEN;
-        } catch (Exception e) {
-            Log.e(TAG, "탭 표시 실패", e);
-            state = PanelState.CLOSED;
-        }
-        updateBarVisibility();
+        closePanel();
     }
 
     private void toggleExpand() {
@@ -599,7 +586,6 @@ public final class NotePanelController {
         tvPanelStatus.setOnTouchListener(new DragListener(panelRoot, panelLp, null, false));
         panelRoot.findViewById(R.id.btnShare).setOnClickListener(v -> shareAll());
         btnExpand.setOnClickListener(v -> toggleExpand());
-        panelRoot.findViewById(R.id.btnHide).setOnClickListener(v -> hidePanel());
         panelRoot.findViewById(R.id.btnClose).setOnClickListener(v -> closePanel());
         btnClear = panelRoot.findViewById(R.id.btnClear);
         btnClear.setOnClickListener(v -> onClearTapped());
@@ -849,9 +835,12 @@ public final class NotePanelController {
         if (tvEmpty != null) tvEmpty.setVisibility(entries.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
+    /** 📝 버튼 배지 갱신 (패널이 열려 있거나 새 문장이 없으면 숨김) */
     private void updateTab() {
-        if (tabView == null) return;
-        tabView.setText(unseen > 0 ? "📝\n" + Math.min(unseen, 99) : "📝");
+        if (tvNoteBadge == null) return;
+        boolean show = unseen > 0 && state != PanelState.OPEN;
+        tvNoteBadge.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) tvNoteBadge.setText(unseen > 99 ? "99+" : String.valueOf(unseen));
     }
 
     private boolean isAtBottom() {

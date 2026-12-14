@@ -55,8 +55,6 @@
             android:contentDescription="자막 종료 (두 번 누르기)"/>
         <TextView android:id="@+id/btnClose" style="@style/NotePanelButton" android:text="✕"
             android:contentDescription="패널 닫기"/>
-        <TextView android:id="@+id/btnHide" style="@style/NotePanelButton" android:text="—"
-            android:contentDescription="숨기기"/>
         <TextView android:id="@+id/btnExpand" style="@style/NotePanelButton" android:text="⤢"
             android:contentDescription="크기 전환"/>
 
